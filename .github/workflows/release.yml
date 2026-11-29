@@ -1,0 +1,123 @@
+name: Release
+
+# Runs only for a pushed version tag, or manually for an existing one. The build jobs verify the tagged commit,
+# test it and build each native archive once; the publish job runs in the `release` environment, whose required
+# reviewers approve each release, attests the archives' build provenance and publishes exactly those files.
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+    inputs:
+      release_tag:
+        description: Existing version tag to verify and publish
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+env:
+  RELEASE_TAG: ${{ inputs.release_tag || github.ref_name }}
+  DOTNET_NOLOGO: true
+  DOTNET_CLI_TELEMETRY_OPTOUT: true
+
+concurrency:
+  group: release-${{ inputs.release_tag || github.ref_name }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    strategy:
+      fail-fast: true
+      matrix:
+        include:
+          - os: ubuntu-24.04
+            rid: linux-x64
+          - os: macos-26
+            rid: osx-arm64
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    steps:
+      # A manual run must start from the release tag, so the run's ref and commit are the released ones.
+      - name: Check that the run starts from the release tag
+        run: test "$GITHUB_REF" = "refs/tags/$RELEASE_TAG" || { echo "Run the workflow from the tag $RELEASE_TAG." >&2; exit 1; }
+      # The run's commit is the one its provenance names; a tag moved after the run started fails the publish job.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.sha }}
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          global-json-file: global.json
+      - name: Check that the tag matches Version.props
+        run: |
+          version=$(dotnet msbuild src/Corfedo.Cli/Corfedo.Cli.csproj -nologo -getProperty:Version)
+          test "v$version" = "$RELEASE_TAG" || { echo "Tag $RELEASE_TAG does not match version $version in Version.props." >&2; exit 1; }
+      - name: Install Linux native prerequisites
+        if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y clang zlib1g-dev
+      - name: Restore pinned dependencies
+        run: dotnet restore Corfedo.Cli.slnx --locked-mode
+      - name: Test
+        run: dotnet test Corfedo.Cli.slnx --no-restore -c Release
+      - name: Build native CLI
+        run: dotnet publish src/Corfedo.Cli -c Release -r ${{ matrix.rid }} -o artifacts/native -p:PublishAot=true -p:NuGetLockFilePath=obj/aot-packages.lock.json
+      - name: Check the native version
+        run: |
+          ./artifacts/native/corfedo version
+          test "$(./artifacts/native/corfedo version --format json | jq -r .data.cliVersion)" = "${RELEASE_TAG#v}"
+      - name: Package native CLI and checksum
+        run: sh build/package-native.sh ${{ matrix.rid }} artifacts/native artifacts/release
+      - name: Test installation from the packaged archive
+        run: sh tests/install-test.sh ${{ matrix.rid }} "$PWD/artifacts/release"
+      - name: Record revision
+        run: git rev-parse HEAD > artifacts/release/revision-${{ matrix.rid }}.txt
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: release-${{ github.run_id }}-${{ matrix.rid }}
+          path: artifacts/release/
+          if-no-files-found: error
+          overwrite: true
+
+  publish:
+    needs: build
+    runs-on: ubuntu-24.04
+    environment: release
+    permissions:
+      contents: write
+      id-token: write
+      attestations: write
+      artifact-metadata: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 0
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: release-${{ github.run_id }}-*
+          path: artifact
+          merge-multiple: true
+      - name: Verify the tag, revisions and checksums
+        run: |
+          tag=$(git ls-remote origin "refs/tags/$RELEASE_TAG^{}" | cut -f1)
+          [ -n "$tag" ] || tag=$(git ls-remote origin "refs/tags/$RELEASE_TAG" | cut -f1)
+          test "$tag" = "$GITHUB_SHA" || { echo "Tag $RELEASE_TAG no longer points to $GITHUB_SHA." >&2; exit 1; }
+          for rid in linux-x64 osx-arm64; do
+            test "$(cat "artifact/revision-$rid.txt")" = "$GITHUB_SHA"
+            (cd artifact && sha256sum -c "corfedo-$rid.tar.gz.sha256")
+          done
+      - uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        with:
+          subject-path: artifact/corfedo-*.tar.gz
+      - name: Release notes
+        id: notes
+        uses: corfedo/.github/actions/release-notes@2274a4920edb97b9aa9c67939d5f470c80c8cf58 # main
+      - name: Create the GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          NOTES: ${{ steps.notes.outputs.path }}
+        run: |
+          prerelease=()
+          if [[ "$RELEASE_TAG" == *-* ]]; then prerelease=(--prerelease); fi
+          gh release create "$RELEASE_TAG" artifact/corfedo-*.tar.gz artifact/corfedo-*.tar.gz.sha256 --verify-tag \
+            --title "$RELEASE_TAG" --notes-file "$NOTES" "${prerelease[@]}"

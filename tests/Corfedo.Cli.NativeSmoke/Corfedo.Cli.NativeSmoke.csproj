@@ -1,0 +1,11 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType><IsPackable>false</IsPackable><PublishAot>true</PublishAot>
+    <RuntimeIdentifiers>linux-x64;osx-arm64</RuntimeIdentifiers>
+    <JsonSerializerIsReflectionEnabledByDefault>false</JsonSerializerIsReflectionEnabledByDefault>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../../src/Corfedo.Cli/Corfedo.Cli.csproj" />
+    <Compile Include="../Corfedo.Cli.Tests/TestData.cs" Link="TestData.cs" />
+  </ItemGroup>
+</Project>

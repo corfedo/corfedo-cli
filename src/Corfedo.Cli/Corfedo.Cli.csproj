@@ -1,0 +1,23 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <AssemblyName>corfedo</AssemblyName>
+    <IsAotCompatible>true</IsAotCompatible>
+    <JsonSerializerIsReflectionEnabledByDefault>false</JsonSerializerIsReflectionEnabledByDefault>
+    <IsPackable>false</IsPackable>
+    <PackageLicenseExpression>Apache-2.0</PackageLicenseExpression>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Corfedo.Client" GeneratePathProperty="true" />
+    <PackageReference Include="System.CommandLine" />
+    <InternalsVisibleTo Include="Corfedo.Cli.Tests" />
+    <InternalsVisibleTo Include="Corfedo.Cli.NativeSmoke" />
+    <EmbeddedResource Include="$(PkgCorfedo_Client)/contracts/api-v1.json" LogicalName="Corfedo.Cli.api-v1.json" />
+    <EmbeddedResource Include="../../install.sh" LogicalName="Corfedo.Cli.install.sh" />
+    <None Include="../../LICENSE" Link="LICENSE" CopyToPublishDirectory="PreserveNewest" />
+    <None Include="../../NOTICE" Link="NOTICE" CopyToPublishDirectory="PreserveNewest" />
+    <None Include="../../README.md" Link="README.md" CopyToPublishDirectory="PreserveNewest" />
+    <None Include="$(PkgCorfedo_Client)/contracts/LICENSE" Link="contracts/LICENSE" CopyToPublishDirectory="PreserveNewest" />
+    <None Include="$(PkgCorfedo_Client)/contracts/NOTICE" Link="contracts/NOTICE" CopyToPublishDirectory="PreserveNewest" />
+  </ItemGroup>
+</Project>

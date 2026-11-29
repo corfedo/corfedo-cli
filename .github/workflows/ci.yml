@@ -1,0 +1,71 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  verify:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-24.04
+            rid: linux-x64
+          - os: macos-26
+            rid: osx-arm64
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          global-json-file: global.json
+      - name: Install Linux native build prerequisites
+        if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y clang zlib1g-dev
+      - name: Check installer and packaging syntax
+        run: |
+          for script in install.sh build/package-native.sh tests/install-test.sh; do
+            sh -n "$script"
+          done
+      - name: Restore pinned dependencies
+        run: dotnet restore Corfedo.Cli.slnx --locked-mode
+      - name: Test command behavior
+        run: dotnet test Corfedo.Cli.slnx --no-restore -c Release
+      - name: Build native CLI
+        run: dotnet publish src/Corfedo.Cli -c Release -r ${{ matrix.rid }} -o artifacts/native -p:PublishAot=true -p:NuGetLockFilePath=obj/aot-packages.lock.json
+      - name: Inspect native command surface
+        run: ./artifacts/native/corfedo capabilities
+      - name: Build native qualification
+        run: dotnet publish tests/Corfedo.Cli.NativeSmoke -c Release -r ${{ matrix.rid }} -o artifacts/native-smoke -p:PublishAot=true -p:NuGetLockFilePath=obj/aot-packages.lock.json
+      - name: Run native command and profile qualification
+        run: ./artifacts/native-smoke/Corfedo.Cli.NativeSmoke
+      - name: Verify native stdout and stderr policy
+        run: ./artifacts/native-smoke/Corfedo.Cli.NativeSmoke --output-streams "$PWD/artifacts/native/corfedo"
+      - name: Qualify Keychain and cross-process lock
+        if: runner.os == 'macOS'
+        run: ./artifacts/native-smoke/Corfedo.Cli.NativeSmoke --native-store "$PWD/artifacts/native-store/qualification"
+      - name: Qualify the Linux file store and cross-process lock
+        if: runner.os == 'Linux'
+        env:
+          CORFEDO_NATIVE_STORE: file
+        run: env -u DBUS_SESSION_BUS_ADDRESS ./artifacts/native-smoke/Corfedo.Cli.NativeSmoke --native-store "$PWD/artifacts/native-store/qualification"
+      - name: Package native CLI and checksum
+        run: sh build/package-native.sh ${{ matrix.rid }} artifacts/native artifacts/distribution
+      - name: Test installation and failed upgrade behavior
+        run: sh tests/install-test.sh ${{ matrix.rid }} "$PWD/artifacts/distribution" "$PWD/artifacts/native-smoke/Corfedo.Cli.NativeSmoke"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: corfedo-${{ matrix.rid }}
+          path: artifacts/distribution/*
+          if-no-files-found: error

@@ -1,0 +1,7 @@
+<Solution>
+  <Folder Name="/src/"><Project Path="src/Corfedo.Cli/Corfedo.Cli.csproj" /></Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/Corfedo.Cli.Tests/Corfedo.Cli.Tests.csproj" />
+    <Project Path="tests/Corfedo.Cli.NativeSmoke/Corfedo.Cli.NativeSmoke.csproj" />
+  </Folder>
+</Solution>
