@@ -19,25 +19,17 @@
 
 [Corfedo](https://corfedo.ai) is a self-hosted code search and AI service. It indexes the repositories you choose
 across your code hosts and answers searches and questions across them, for people and coding agents.
-`corfedo` is its command-line client: one native executable that needs no .NET runtime. It signs a person in through
-the browser or a script in with an API key, and gives text output for people and JSON for scripts and agents.
+`corfedo` brings it to your terminal, your scripts and CI, and the coding agents you run locally.
 
 ## Install
 
-On macOS (Apple silicon) or Linux (x64, glibc at least as new as Ubuntu 24.04):
+On macOS (Apple silicon) or Linux (x64):
 
 ```sh
 curl -fsSL https://raw.githubusercontent.com/corfedo/corfedo-cli/main/install.sh | sh
 ```
 
-The install script downloads the latest release, verifies its checksum and links `corfedo` into `~/.local/bin`
-without sudo. `CORFEDO_VERSION=vX.Y.Z` installs a given release, and `corfedo update` updates an installed copy.
-
-Each release archive carries a signed build provenance attestation. To check a downloaded archive:
-
-```sh
-gh attestation verify corfedo-osx-arm64.tar.gz -R corfedo/corfedo-cli
-```
+`corfedo update` installs newer releases.
 
 ## Usage
 
@@ -55,16 +47,13 @@ corfedo ask "How does shard selection work?"
 Bare words find the most relevant files, text in double quotes matches exactly, `/…/` is a regular expression, and
 filters such as `repo:`, `file:` and `lang:` narrow the search.
 
-Scripts and CI sign in with an API key file, a regular file readable only by its user (mode `0600` or `0400`), and
-read JSON:
+Scripts and CI sign in with an API key file and read JSON:
 
 ```sh
 corfedo auth configure-api-key --key-file /run/secrets/corfedo.key.json --profile ci
 corfedo search --profile ci --query 'sym:Search' --format json
-corfedo search --profile ci --query 'sym:Search' --all --format jsonl --max-pages 20
 ```
 
-Exit codes name the outcome: 0 for a complete result, 7 for a partial one, and other codes for the kind of failure.
 `corfedo --help` and `corfedo COMMAND --help` list every option.
 
 ## Documentation
@@ -78,7 +67,7 @@ Exit codes name the outcome: 0 for a complete result, 7 for a partial one, and o
 
 ## Related repositories
 
-- [corfedo-dotnet-sdk](https://github.com/corfedo/corfedo-dotnet-sdk): the .NET client the CLI is built on
+- [corfedo-dotnet-sdk](https://github.com/corfedo/corfedo-dotnet-sdk): .NET client with Microsoft.Extensions.AI, Semantic Kernel and Agent Framework integrations
 - [corfedo-python-sdk](https://github.com/corfedo/corfedo-python-sdk): Python client with LangChain and Pydantic AI integrations
 - [corfedo-typescript-sdk](https://github.com/corfedo/corfedo-typescript-sdk): TypeScript client with Vercel AI SDK and LangChain.js integrations
 - [corfedo-install](https://github.com/corfedo/corfedo-install): installer for self-hosted Corfedo on Docker or Kubernetes
@@ -92,11 +81,9 @@ dotnet publish src/Corfedo.Cli -c Release -r osx-arm64 -o artifacts/native -p:Pu
 ./artifacts/native/corfedo version
 ```
 
-See [CONTRIBUTING.md](CONTRIBUTING.md). The CLI version is in `Version.props`, and a `vVERSION` tag publishes a
-release with the native archives.
+See [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## License
 
-Apache-2.0, see [LICENSE](LICENSE) and [NOTICE](NOTICE). The bundled API contract has its own notice in
-`contracts/NOTICE` of each release archive. Corfedo names, logos and brand assets are reserved and not covered by
-these licenses.
+Apache-2.0, see [LICENSE](LICENSE) and [NOTICE](NOTICE). Corfedo names, logos and brand assets are reserved and not
+covered by this license.
