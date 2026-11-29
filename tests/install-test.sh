@@ -87,9 +87,9 @@ if sh "$root/install.sh" > "$temporary/failure.log" 2>&1; then echo 'Unexpected 
 grep -q 'Unexpected archive contents' "$temporary/failure.log"
 [ "$(readlink "$CORFEDO_BIN_DIR/corfedo")" = "$target" ]
 echo 'Unexpected archive contents cannot replace the working installation.'
+export CORFEDO_TEST_ASSETS="$assets"
 
 if [ "$#" -eq 3 ]; then
-    export CORFEDO_TEST_ASSETS="$assets"
     "$3" --update-install "$CORFEDO_BIN_DIR/corfedo" 0.1.0-next
     updated=$(readlink "$CORFEDO_BIN_DIR/corfedo")
     [ "$updated" != "$target" ]
