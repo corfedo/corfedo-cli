@@ -23,13 +23,13 @@ across your code hosts and answers searches and questions across them, for peopl
 
 ## Install
 
-On macOS (Apple silicon) or Linux (x64):
+On macOS (Apple silicon) or Linux (x64, with glibc at least as new as Ubuntu 24.04):
 
 ```sh
 curl -fsSL https://raw.githubusercontent.com/corfedo/corfedo-cli/main/install.sh | sh
 ```
 
-`corfedo update` installs newer releases.
+`corfedo update` keeps a copy installed this way up to date.
 
 ## Usage
 
@@ -47,7 +47,8 @@ corfedo ask "How does shard selection work?"
 Bare words find the most relevant files, text in double quotes matches exactly, `/…/` is a regular expression, and
 filters such as `repo:`, `file:` and `lang:` narrow the search.
 
-Scripts and CI sign in with an API key file and read JSON:
+Scripts and CI sign in with an [API key file](https://docs.corfedo.ai/connect/cli/sign-in-and-profiles/#use-an-api-key-file)
+and read JSON:
 
 ```sh
 corfedo auth configure-api-key --key-file /run/secrets/corfedo.key.json --profile ci
@@ -74,14 +75,7 @@ corfedo search --profile ci --query 'sym:Search' --format json
 
 ## Development
 
-```sh
-dotnet restore Corfedo.Cli.slnx --locked-mode
-dotnet test Corfedo.Cli.slnx --no-restore -c Release
-dotnet publish src/Corfedo.Cli -c Release -r osx-arm64 -o artifacts/native -p:PublishAot=true -p:NuGetLockFilePath=obj/aot-packages.lock.json
-./artifacts/native/corfedo version
-```
-
-See [CONTRIBUTING.md](CONTRIBUTING.md).
+Build and test instructions are in [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## License
 
